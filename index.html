@@ -179,7 +179,7 @@ body.rec .toast{bottom:100px}
           <div class="phs" id="e-phs"></div>
           <span class="nl">타임랩스 <small class="opt">(선택)</small></span>
           <div id="e-vids"></div>
-          <div class="actions" style="margin-top:8px"><label class="sel" id="e-speedw">배속 <select id="e-speed"><option value="60">60배 · 2초마다 1장</option><option value="120">120배 · 4초마다 1장</option><option value="240">240배 · 8초마다 1장</option><option value="600">600배 · 20초마다 1장</option></select></label><button type="button" class="ghost" id="e-rec">저장하고 녹화 시작</button><label class="ghost file">영상 파일 첨부<input type="file" id="e-vfile" accept="video/*" hidden></label></div>
+          <div class="actions" style="margin-top:8px"><label class="sel" id="e-speedw">배속 <select id="e-speed"><option value="60">60배 · 2초마다 1장</option><option value="120">120배 · 4초마다 1장</option><option value="240">240배 · 8초마다 1장</option><option value="600">600배 · 20초마다 1장</option></select></label><button type="button" class="ghost" id="e-rec">저장하고 녹화 시작</button><label class="sel" id="e-qualw">화질 <select id="e-qual"><option value="std">표준 · 최대 1280px</option><option value="hi">높음 · 최대 1920px</option><option value="max">최고 · 원본 크기</option></select></label><label class="ghost file">영상 파일 첨부<input type="file" id="e-vfile" accept="video/*" hidden></label></div>
           <p class="hint" id="e-recwhy"></p>
           <div id="e-pick"></div>
           <p class="hint">사진과 영상은 이 기기의 브라우저에만 보관돼요.</p>
@@ -710,7 +710,7 @@ function openEditor(d,id){if(!ready)return note('아직 불러오는 중이에�
   $('ef-title').textContent=(e?'작업 수정':'작업 추가')+` · ${fmtMD(d)} (${DOW[pd(d).getDay()]})`;
   $('e-title').value=e?e.title:'';$('e-memo').value=e?e.memo:'';
   S.nOut=(e?e.outs:[]).map(o=>({...o}));if(!S.nOut.length)S.nOut.push({t:'',u:''});renderOuts();renderEPhotos();renderEVids();
-  $('e-speed').value=String(SPEED);const why=tlSupport();$('e-rec').hidden=$('e-speedw').hidden=!canRec(d);
+  $('e-speed').value=String(SPEED);$('e-qual').value=QUAL;const why=tlSupport();$('e-rec').hidden=$('e-speedw').hidden=$('e-qualw').hidden=!canRec(d);
   $('e-recwhy').textContent=why?TLWHY[why]:DEMO?'예시 화면에서는 녹화할 수 없어요.':TL.on?'지금 다른 작업을 녹화하고 있어요.':d!==todayS()?'녹화는 오늘 날짜의 작업에만 붙일 수 있어요. 영상 파일은 첨부할 수 있어요.':'‘저장하고 녹화 시작’을 누르면 이 작업을 저장하고 바로 화면 녹화를 시작해요. 녹화를 멈추면 영상이 이 작업에 붙어요.';
   $('n-st').textContent='';$('ef').hidden=false;$('e-new').hidden=true;$('e-title').focus();$('ef').scrollIntoView({block:'nearest',behavior:'smooth'})}
 function closeEditor(saved){const E=S.eEdit;if(E&&!saved){E.added.forEach(phDel);E.addedV.forEach(id=>vdel(id).catch(()=>{}))}S.eEdit=null;S.eDirty=false;$('ef').hidden=true;$('e-new').hidden=false}
@@ -904,6 +904,7 @@ async function dlVid(id){const v=await vget(id);if(!v||!v.blob)return tlMsg('이
 const MUX='https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.mjs',TITLE=document.title;
 let TL={on:false},DIR=null,tickW=null;
 let SPEED=120;try{SPEED=+localStorage.getItem('pt-tl-speed')||120}catch(e){}if(![60,120,240,600].includes(SPEED))SPEED=120;
+let QUAL='hi';try{QUAL=localStorage.getItem('pt-tl-qual')||'hi'}catch(e){}const QSET={std:{cap:1280,bpp:.10,br:[2e6,6e6]},hi:{cap:1920,bpp:.13,br:[4e6,12e6]},max:{cap:3840,bpp:.08,br:[6e6,24e6]}};if(!QSET[QUAL])QUAL='hi';
 const TLWHY={claude:'Claude 안에서는 브라우저가 화면 녹화를 막아요. GitHub Pages 주소로 크롬·엣지에서 열면 녹화할 수 있어요. 여기서는 다른 프로그램으로 녹화한 영상을 첨부할 수 있어요.',
   insecure:'화면 녹화는 https 주소나 localhost에서만 쓸 수 있어요. GitHub Pages 주소로 열어 주세요.',
   browser:'이 브라우저는 화면 타임랩스를 지원하지 않아요. 노트북의 최신 크롬이나 엣지에서 열어 주세요.'};
@@ -930,19 +931,20 @@ function tlTick(){const T=TL;if(!T.on||T.paused||T.closing||T.err)return;
   const pv=$('tl-prev');pv.getContext('2d').drawImage(T.cv,0,0,pv.width,pv.height)}
 async function tlStart(tg){const why=tlSupport();if(why)return tlMsg(TLWHY[why]);if(DEMO)return tlMsg('예시 화면에서는 녹화할 수 없어요. 예시를 끝낸 뒤 해 주세요.');if(TL.on||TL.busy)return tlMsg('이미 녹화 중이에요.');if(!tg)return;
   TL={on:false,busy:true};tlMsg('');let stream;
-  try{stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:5,max:10}},audio:false})}
+  try{stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:5,max:10},width:{ideal:3840},height:{ideal:2160}},audio:false})}
   catch(e){TL={on:false};renderAll();return tlMsg(e&&e.name==='NotAllowedError'?'화면 공유를 취소했거나 허용되지 않았어요.':'화면을 가져오지 못했어요 ('+(e&&e.name||'오류')+').')}
   try{
     const mod=await import(MUX),track=stream.getVideoTracks()[0],st=track.getSettings();
-    let w=st.width||1280,h=st.height||720;const sc=Math.min(1,1280/Math.max(w,h));w=Math.max(2,Math.round(w*sc/2)*2);h=Math.max(2,Math.round(h*sc/2)*2);
-    const fps=30,speed=SPEED;let codec=null,mc=null;
-    for(const[c,m]of[['vp09.00.10.08','V_VP9'],['vp8','V_VP8']]){try{if((await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:2e6,framerate:fps})).supported){codec=c;mc=m;break}}catch(e){}}
+    const Q=QSET[QUAL];let w=st.width||1280,h=st.height||720;const sc=Math.min(1,Q.cap/Math.max(w,h));w=Math.max(2,Math.round(w*sc/2)*2);h=Math.max(2,Math.round(h*sc/2)*2);
+    const fps=30,speed=SPEED,bitrate=Math.round(Math.min(Q.br[1],Math.max(Q.br[0],w*h*fps*Q.bpp)));let codec=null,mc=null,ecfg=null;
+    for(const[c,m]of[['vp09.00.50.08','V_VP9'],['vp09.00.10.08','V_VP9'],['vp8','V_VP8']])for(const ex of[{latencyMode:'quality',bitrateMode:'variable'},{}]){if(codec)break;
+      try{const cf={codec:c,width:w,height:h,bitrate,framerate:fps,...ex};if((await VideoEncoder.isConfigSupported(cf)).supported){codec=c;mc=m;ecfg=cf}}catch(e){}}
     if(!codec)throw{name:'지원 코덱 없음'};
     const target=new mod.ArrayBufferTarget(),muxer=new mod.Muxer({target,video:{codec:mc,width:w,height:h,frameRate:fps}});
     const cv=document.createElement('canvas');cv.width=w;cv.height=h;
     const T={on:true,paused:false,closing:false,err:null,stream,track,muxer,target,cv,ctx:cv.getContext('2d'),w,h,fps,speed,n:0,latest:null,vid:null,reader:null,date:tg.date,eid:tg.eid,label:tg.title,t0:Date.now(),pausedMs:0,pauseAt:0};
     T.enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{T.err=e;tlMsg('영상 인코딩 중 오류가 났어요. 지금까지 찍은 부분을 저장해 주세요.')}});
-    T.enc.configure({codec,width:w,height:h,bitrate:2e6,framerate:fps});
+    T.enc.configure(ecfg);T.ctx.imageSmoothingEnabled=true;T.ctx.imageSmoothingQuality='high';
     const pv=$('tl-prev');pv.height=Math.round(pv.width*h/w);
     TL=T;
     if('MediaStreamTrackProcessor' in window){T.reader=new MediaStreamTrackProcessor({track}).readable.getReader();
@@ -1062,6 +1064,7 @@ $('tl-stop').onclick=()=>tlStop(true);
 $('tl-pause').onclick=()=>{const T=TL;if(!T.on)return;if(T.paused){T.pausedMs+=Date.now()-T.pauseAt;T.paused=false}else{T.paused=true;T.pauseAt=Date.now()}tlUI()};
 $('tl-pick').onclick=async()=>{try{DIR=await window.showDirectoryPicker({id:'pt-timelapse',mode:'readwrite'});VDB.kset('dir',DIR).catch(()=>{});showDir();tlMsg(`이제 녹화를 ‘중지하고 저장’하면 ‘${DIR.name}’ 폴더에도 저장돼요.`)}catch(e){if(e&&e.name!=='AbortError')tlMsg('폴더를 지정하지 못했어요.')}};
 $('tl-unpick').onclick=()=>{DIR=null;VDB.kdel('dir').catch(()=>{});showDir()};
+$('e-qual').addEventListener('change',e=>{QUAL=QSET[e.target.value]?e.target.value:'hi';try{localStorage.setItem('pt-tl-qual',QUAL)}catch(x){}});
 $('e-speed').addEventListener('change',e=>{SPEED=+e.target.value||120;try{localStorage.setItem('pt-tl-speed',String(SPEED))}catch(x){}});
 $('e-rec').onclick=()=>{const why=tlSupport();if(why)return tlMsg(TLWHY[why]);if(TL.on||TL.busy)return tlMsg('이미 녹화 중이에요.');const r=saveEntry();if(r)tlStart(r)};
 $('e-vfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const E=S.eEdit;if(!f||!E)return;
